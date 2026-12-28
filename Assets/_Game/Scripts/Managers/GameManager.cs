@@ -19,6 +19,9 @@ public class GameManager : IPersistentSinglenton<GameManager>
     private AudioManager _audioManager;
     public AudioManager AudioManager => _audioManager;
 
+    [SerializeField]
+    private DeviceCameraSize _gameCameraSize = new DeviceCameraSize();
+
     public const int MaxNickNameLength = 18;
     public const int MaxRoomNameLength = 11;
 
@@ -44,6 +47,7 @@ public class GameManager : IPersistentSinglenton<GameManager>
 
         _currentScene = SceneManager.GetActiveScene().name;
         PlayMusicForScene(_currentScene);
+        ApplyCameraSizeForScene(_currentScene);
 
         _initialized = true;
     }
@@ -96,7 +100,15 @@ public class GameManager : IPersistentSinglenton<GameManager>
 
         _currentScene = scene.name;
         PlayMusicForScene(scene.name);
+        ApplyCameraSizeForScene(scene.name);
         OnSceneLoaded?.Invoke(scene.name);
+    }
+
+    // Only the game scene's camera depends on the device; menus keep their own size.
+    private void ApplyCameraSizeForScene(string sceneName)
+    {
+        if (sceneName == gameSceneName)
+            _gameCameraSize.Apply(Camera.main);
     }
 
     private void PlayMusicForScene(string sceneName)

@@ -3017,6 +3017,9 @@ GameObject:
   - component: {fileID: 480027235}
   - component: {fileID: 480027236}
   - component: {fileID: 2147400201}
+  - component: {fileID: 2147400204}
+  - component: {fileID: 2147400203}
+  - component: {fileID: 2147400205}
   m_Layer: 5
   m_Name: Status Bar UI
   m_TagString: Untagged
@@ -3551,6 +3554,10 @@ PrefabInstance:
     - target: {fileID: 128459573918715138, guid: 0fa3ad4ac70aebc4eabd30367dd13837, type: 3}
       propertyPath: m_SizeDelta.x
       value: -31
+      objectReference: {fileID: 0}
+    - target: {fileID: 572117894450331505, guid: 0fa3ad4ac70aebc4eabd30367dd13837, type: 3}
+      propertyPath: m_AnchoredPosition.y
+      value: -443.9
       objectReference: {fileID: 0}
     - target: {fileID: 2067000262701964659, guid: 0fa3ad4ac70aebc4eabd30367dd13837, type: 3}
       propertyPath: m_IsActive
@@ -5891,6 +5898,7 @@ GameObject:
   m_Component:
   - component: {fileID: 1116274357}
   - component: {fileID: 1116274358}
+  - component: {fileID: 1116274359}
   m_Layer: 5
   m_Name: Waves UI Section
   m_TagString: Untagged
@@ -5908,17 +5916,16 @@ RectTransform:
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
   m_LocalPosition: {x: 0, y: 0, z: 0}
   m_LocalScale: {x: 1, y: 1, z: 1}
-  m_ConstrainProportionsScale: 0
+  m_ConstrainProportionsScale: 1
   m_Children:
   - {fileID: 1424278422}
-  - {fileID: 1708115332}
   - {fileID: 1976488850}
   m_Father: {fileID: 345395259}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
   m_AnchorMin: {x: 1, y: 1}
   m_AnchorMax: {x: 1, y: 1}
-  m_AnchoredPosition: {x: -178.29993, y: -87.599976}
-  m_SizeDelta: {x: 378.13, y: 140.71}
+  m_AnchoredPosition: {x: -213.69995, y: -98.42499}
+  m_SizeDelta: {x: 289.87, y: 179.2}
   m_Pivot: {x: 0.5, y: 0.5}
 --- !u!222 &1116274358
 CanvasRenderer:
@@ -5928,6 +5935,19 @@ CanvasRenderer:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 1116274356}
   m_CullTransparentMesh: 1
+--- !u!114 &1116274359
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1116274356}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: d3be93f9db9d49d9bb209c1f7748b833, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::MobileUIScale
+  mobileMultiplier: 1.3
 --- !u!1 &1122978330
 GameObject:
   m_ObjectHideFlags: 0
@@ -7685,7 +7705,8 @@ RectTransform:
   m_LocalPosition: {x: 0, y: 0, z: 0}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
-  m_Children: []
+  m_Children:
+  - {fileID: 1708115332}
   m_Father: {fileID: 1116274357}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
   m_AnchorMin: {x: 0.5, y: 0.5}
@@ -8639,7 +8660,7 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 3390148827561047712, guid: a7bf34ba70c045059e5ed2f5355b6e5b, type: 3}
       propertyPath: m_LocalPosition.z
-      value: -2429.9998
+      value: 0
       objectReference: {fileID: 0}
     - target: {fileID: 3390148827561047712, guid: a7bf34ba70c045059e5ed2f5355b6e5b, type: 3}
       propertyPath: m_LocalRotation.w
@@ -9666,11 +9687,11 @@ RectTransform:
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children: []
-  m_Father: {fileID: 1116274357}
+  m_Father: {fileID: 1424278422}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
   m_AnchorMin: {x: 1, y: 1}
   m_AnchorMax: {x: 1, y: 1}
-  m_AnchoredPosition: {x: -103.7, y: -22.155003}
+  m_AnchoredPosition: {x: -67.17505, y: -20.179987}
   m_SizeDelta: {x: 182.494, y: 50}
   m_Pivot: {x: 1, y: 1}
 --- !u!114 &1708115333
@@ -12045,6 +12066,65 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::StatusBarLayoutSwitcher
   verticalAspectThreshold: 2.2
   verticalSpacing: 0
+--- !u!114 &2147400203
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 480027233}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 0cd44c1031e13a943bb63640046fad76, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: UnityEngine.UI::UnityEngine.UI.CanvasScaler
+  m_UiScaleMode: 0
+  m_ReferencePixelsPerUnit: 100
+  m_ScaleFactor: 1
+  m_ReferenceResolution: {x: 800, y: 600}
+  m_ScreenMatchMode: 0
+  m_MatchWidthOrHeight: 0
+  m_PhysicalUnit: 3
+  m_FallbackScreenDPI: 96
+  m_DefaultSpriteDPI: 96
+  m_DynamicPixelsPerUnit: 1
+  m_PresetInfoIsWorld: 0
+--- !u!223 &2147400204
+Canvas:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 480027233}
+  m_Enabled: 1
+  serializedVersion: 3
+  m_RenderMode: 2
+  m_Camera: {fileID: 0}
+  m_PlaneDistance: 100
+  m_PixelPerfect: 0
+  m_ReceivesEvents: 1
+  m_OverrideSorting: 0
+  m_OverridePixelPerfect: 0
+  m_SortingBucketNormalizedSize: 0
+  m_VertexColorAlwaysGammaSpace: 0
+  m_AdditionalShaderChannelsFlag: 0
+  m_UpdateRectTransformForStandalone: 0
+  m_SortingLayerID: 0
+  m_SortingOrder: 0
+  m_TargetDisplay: 0
+--- !u!114 &2147400205
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 480027233}
+  m_Enabled: 0
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: d3be93f9db9d49d9bb209c1f7748b833, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::MobileUIScale
+  mobileMultiplier: 1.4
 --- !u!1 &7310000001
 GameObject:
   m_ObjectHideFlags: 0
@@ -12199,7 +12279,7 @@ RectTransform:
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
   m_LocalPosition: {x: 0, y: 0, z: 0}
   m_LocalScale: {x: 1, y: 1, z: 1}
-  m_ConstrainProportionsScale: 0
+  m_ConstrainProportionsScale: 1
   m_Children:
   - {fileID: 7310000014}
   - {fileID: 1773399819}
@@ -12208,7 +12288,7 @@ RectTransform:
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
   m_AnchorMin: {x: 1, y: 1}
   m_AnchorMax: {x: 1, y: 1}
-  m_AnchoredPosition: {x: -53, y: -273}
+  m_AnchoredPosition: {x: -53, y: -314.9}
   m_SizeDelta: {x: 91.369995, y: 91.37}
   m_Pivot: {x: 0.5, y: 0.5}
 --- !u!222 &7310000009
@@ -18871,13 +18951,21 @@ PrefabInstance:
     serializedVersion: 3
     m_TransformParent: {fileID: 0}
     m_Modifications:
+    - target: {fileID: 1011300034906444839, guid: ce6b662f03598314fa9c44f9302c4472, type: 3}
+      propertyPath: m_MatchWidthOrHeight
+      value: 1
+      objectReference: {fileID: 0}
     - target: {fileID: 1296749932264236869, guid: ce6b662f03598314fa9c44f9302c4472, type: 3}
       propertyPath: m_AnchoredPosition.x
       value: -7.5
       objectReference: {fileID: 0}
+    - target: {fileID: 1296749932264236869, guid: ce6b662f03598314fa9c44f9302c4472, type: 3}
+      propertyPath: m_AnchoredPosition.y
+      value: -12
+      objectReference: {fileID: 0}
     - target: {fileID: 2339758686773344572, guid: ce6b662f03598314fa9c44f9302c4472, type: 3}
       propertyPath: m_AnchoredPosition.y
-      value: -242.17416
+      value: -242.17415
       objectReference: {fileID: 0}
     - target: {fileID: 2858882312126067202, guid: ce6b662f03598314fa9c44f9302c4472, type: 3}
       propertyPath: m_Pivot.x
