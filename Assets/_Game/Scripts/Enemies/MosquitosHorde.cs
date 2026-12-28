@@ -20,11 +20,13 @@ public class MosquitosHorde : MonoBehaviourPunCallbacks
         Right
     }
     
-    private enum MosquitoBehaviourStateDifficulty
+    [Serializable]
+    public struct HordeBehaviourStage
     {
-        Easy,
-        Medium,
-        Hard
+        [Tooltip("This stage applies while the wave's horde progress is below this percentage. Stages must be in ascending order.")]
+        [Range(0, 100)] public int upToProgress;
+        [Tooltip("Leave empty for no behaviour in this progress range.")]
+        public HordeBehaviour behaviour;
     }
 
     [Serializable]
@@ -86,7 +88,7 @@ public class MosquitosHorde : MonoBehaviourPunCallbacks
 
     [Space] 
     
-    [SerializeField] private SerializedDictionary<MosquitoBehaviourStateDifficulty, HordeBehaviour> mosquitosBehaviours;
+    [SerializeField] private List<HordeBehaviourStage> behaviourStages = new List<HordeBehaviourStage>();
 
     [Header("Prefabs")] public Mosquito[] prefabs = new Mosquito[3];
     public Projectile mosquitoProjectilePrefab;
@@ -106,7 +108,7 @@ public class MosquitosHorde : MonoBehaviourPunCallbacks
     private BoundariesSideHit _lastBoundariesSideHit;
     private Dictionary<HordePositionKey, Vector2> _hordePositions;
     private Coroutine _mosquitosBehaviourRoutine;
-    private MosquitoBehaviourStateDifficulty _currentBehaviourDifficulty;
+    private int _currentStageIndex = -1;
     private List<Mosquito> _infectedMosquitos = new List<Mosquito>();
     private AudioStop _stopHordeBuzzAudio;
     private bool _bDestroyRequested;
@@ -182,7 +184,9 @@ public class MosquitosHorde : MonoBehaviourPunCallbacks
 
         _photonView.RPC(nameof(GiveATimeOffsetToAllMosquitos), RpcTarget.AllBuffered);
 
-        _photonView.RPC(nameof(RpcStarMosquitosBehaviourRoutine), RpcTarget.AllBuffered);
+        // The master picks the stage and sends it, so every client uses the same behaviour.
+        float progress = GameMode.Instance != null ? GameMode.Instance.HordeProgressPercentage : 0f;
+        _photonView.RPC(nameof(RpcStarMosquitosBehaviourRoutine), RpcTarget.AllBuffered, GetStageIndexForProgress(progress));
     }
 
     [PunRPC]
@@ -360,23 +364,55 @@ public class MosquitosHorde : MonoBehaviourPunCallbacks
     }
 
     [PunRPC]
-    private void RpcStarMosquitosBehaviourRoutine()
+    private void RpcStarMosquitosBehaviourRoutine(int stageIndex)
     {
         GameManager.Instance.AudioManager.PlaySfx(hordeSpawnSfx);
         _stopHordeBuzzAudio = GameManager.Instance.AudioManager.PlaySfxInLoop(hordeBuzzSfx);
-        
-        if(GameMode.Instance?.HordeProgressPercentage == 0)
-            return;
-        
-        if(GameMode.Instance?.HordeProgressPercentage < 50f)
-            _currentBehaviourDifficulty = MosquitoBehaviourStateDifficulty.Easy;
-        else if(GameMode.Instance?.HordeProgressPercentage < 80f)
-            _currentBehaviourDifficulty = MosquitoBehaviourStateDifficulty.Medium;
-        else
-            _currentBehaviourDifficulty = MosquitoBehaviourStateDifficulty.Hard;
-        
+
+        _currentStageIndex = stageIndex;
+
         _mosquitosBehaviourRoutine = StartCoroutine(MosquitosBehaviourRoutine());
     }
+
+    /// <summary>
+    /// Returns the first stage whose upToProgress is above the given progress (100% falls into the last stage).
+    /// -1 (no behaviour) for the wave's first horde (0% progress) or when there are no stages.
+    /// </summary>
+    private int GetStageIndexForProgress(float progress)
+    {
+        if (progress <= 0f || behaviourStages == null || behaviourStages.Count == 0) return -1;
+
+        for (int i = 0; i < behaviourStages.Count; i++)
+        {
+            if (progress < behaviourStages[i].upToProgress) return i;
+        }
+
+        return behaviourStages.Count - 1;
+    }
+
+    private HordeBehaviour GetCurrentHordeBehaviour()
+    {
+        if (behaviourStages == null || _currentStageIndex < 0 || _currentStageIndex >= behaviourStages.Count)
+            return null;
+
+        return behaviourStages[_currentStageIndex].behaviour;
+    }
+
+#if UNITY_EDITOR
+    private void OnValidate()
+    {
+        if (behaviourStages == null) return;
+
+        for (int i = 1; i < behaviourStages.Count; i++)
+        {
+            if (behaviourStages[i].upToProgress <= behaviourStages[i - 1].upToProgress)
+            {
+                Debug.LogWarning($"Behaviour stages must be in ascending order of upToProgress (stage {i} is not above stage {i - 1}).", this);
+                return;
+            }
+        }
+    }
+#endif
 
     private void Start()
     {
@@ -429,7 +465,7 @@ public class MosquitosHorde : MonoBehaviourPunCallbacks
         
         photonView.RPC(nameof(SendMosquitosBackToTheirPositions), RpcTarget.All);
         
-        photonView.RPC(nameof(RpcStarMosquitosBehaviourRoutine), RpcTarget.MasterClient);
+        photonView.RPC(nameof(RpcStarMosquitosBehaviourRoutine), RpcTarget.MasterClient, _currentStageIndex);
     }
 
     [PunRPC]
@@ -694,7 +730,7 @@ public class MosquitosHorde : MonoBehaviourPunCallbacks
 
     private IEnumerator MosquitosBehaviourRoutine()
     {
-        var hordeBehaviour = mosquitosBehaviours.GetValueOrDefault(_currentBehaviourDifficulty);
+        var hordeBehaviour = GetCurrentHordeBehaviour();
         
         if (hordeBehaviour == null || !enableBehaviour || !PhotonNetwork.IsMasterClient || AmountAlive <= 10) yield break;
 
@@ -749,7 +785,7 @@ public class MosquitosHorde : MonoBehaviourPunCallbacks
     [PunRPC]
     private void StartBehaviour(HordePositionKey[] mosquitosKeys, int settingsIndexChosen, bool sendMosquitosToHordeCenter)
     {
-        var hordeBehaviour = mosquitosBehaviours.GetValueOrDefault(_currentBehaviourDifficulty);
+        var hordeBehaviour = GetCurrentHordeBehaviour();
         
         if (hordeBehaviour == null || mosquitosKeys == null || mosquitosKeys.Length == 0 ||
             settingsIndexChosen < 0) return;
@@ -810,7 +846,7 @@ public class MosquitosHorde : MonoBehaviourPunCallbacks
     [PunRPC]
     private void StopBehaviour(HordePositionKey[] mosquitosKeys)
     {
-        var hordeBehaviour = mosquitosBehaviours.GetValueOrDefault(_currentBehaviourDifficulty);
+        var hordeBehaviour = GetCurrentHordeBehaviour();
         
         if (hordeBehaviour == null || mosquitosKeys == null || mosquitosKeys.Length == 0) return;
 

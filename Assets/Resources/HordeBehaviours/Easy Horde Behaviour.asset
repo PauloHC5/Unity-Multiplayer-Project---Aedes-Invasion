@@ -18,9 +18,10 @@ MonoBehaviour:
   behaviourType: 1
   minBehaviourStartDelay: 3
   maxBehaviourStartDelay: 5
-  minBehaviourDuration: 5
-  maxBehaviourDuration: 20
+  minBehaviourDuration: 1
+  maxBehaviourDuration: 5
   timeToReorder: 0.5
   sendMosquitosToHordeCenter: 0
   bRapidFire: 0
   rapidFireTime: 1.5
+  pitchToApplyOnHordeMovingSfx: 1
