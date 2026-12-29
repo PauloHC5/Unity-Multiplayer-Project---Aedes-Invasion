@@ -1329,7 +1329,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::_Game.Scripts.GameMode
   startGameDelay: 3
   startingLives: 3
-  hordesPerWave: 5
+  hordesPerWave: 6
   intervalBetweenHordes: 1.5
   playerDeathCooldown: 2
   playerAndDengueSourceLayerMask:
