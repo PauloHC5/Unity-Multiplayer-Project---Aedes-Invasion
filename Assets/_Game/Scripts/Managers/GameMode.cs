@@ -101,6 +101,12 @@ namespace _Game.Scripts
         [Tooltip("Segundos da contagem do 'Continue?' (de N até 0) antes de virar Game Over.")]
         [SerializeField] private int continueCountdownDuration = 10;
 
+        [Header("Shot Combo")]
+        [Tooltip("Kills by the same shot within this window (seconds) count as a combo: the Nth kill is worth points x N.")]
+        [SerializeField] private float shotComboWindow = 3f;
+        [Tooltip("Highest multiplier a combo kill can reach.")]
+        [SerializeField] private int maxComboMultiplier = 10;
+
         [Header("Musics")]
         public AudioClip awaitingPlayersMusic;
         public AudioClip battleMusic;
@@ -168,7 +174,12 @@ namespace _Game.Scripts
         public static Action RoomReady;
         public static Action<float> OnHordeProgressChanged;
         public static Action<List<PlayerCharacter>> OnPlayerOutOfLives;
-        public static Action<int, int> OnAddScoreToPlayer;
+        /// <summary>
+        /// (playerID, points actually awarded, worldPosition where they were earned, shotId (-1 when not from a shot),
+        /// combo: how many kills that shot has made so far, 1 = first/no combo).
+        /// </summary>
+        public static System.Action<int, int, Vector3, int, int> OnAddScoreToPlayer;
+        public const int NoShotId = -1;
         /// <summary>The "Continue?" opened: (initial countdown, remaining continues).</summary>
         public static Action<int, int> OnContinuePromptStarted;
         public static Action<int> OnContinueCountdownChanged;
@@ -1007,9 +1018,9 @@ namespace _Game.Scripts
             UpdateHordePausedWhileNobodyAlive();
         }
 
-        private void MosquitoKilled(int playerID, int points)
+        private void MosquitoKilled(int playerID, int points, Vector3 killPosition, int shotId)
         {
-            AddScoreToPlayer(playerID, points);
+            AddScoreToPlayer(playerID, points, killPosition, shotId);
         }
 
         private void OnDengueSourceDestroyed(DengueSource dengueSource, int playerID, int points)
@@ -1017,21 +1028,60 @@ namespace _Game.Scripts
             dengueSource.OnDengueSourceDestroyed -= OnDengueSourceDestroyed;
             _dengueSourcesInScene--;
 
-            AddScoreToPlayer(playerID, points);
+            AddScoreToPlayer(playerID, points, dengueSource.transform.position, NoShotId);
 
             //restart dengue source spawn timer
             CancelInvoke(nameof(SpawnDengueSource));
             InvokeDengueSourceSpawn();
         }
 
-        private void AddScoreToPlayer(int playerID, int points)
+        private struct ShotCombo
         {
-            OnAddScoreToPlayer?.Invoke(playerID, points);
-            
+            public int Count;
+            public float LastKillTime;
+        }
+
+        // (playerID, shotId) -> kills by that shot. Every client counts it from the same ordered kill RPCs, so they
+        // all agree; the master's count is the one that scores.
+        private readonly Dictionary<(int playerID, int shotId), ShotCombo> _shotCombos = new Dictionary<(int, int), ShotCombo>();
+        private readonly List<(int playerID, int shotId)> _expiredShotCombos = new List<(int, int)>();
+
+        /// <summary>Counts a kill for the shot and returns its combo (1 = first kill). Not from a shot = always 1.</summary>
+        private int RegisterShotKill(int playerID, int shotId)
+        {
+            if (playerID == -1 || shotId == NoShotId) return 1;
+
+            float now = Time.time;
+
+            _expiredShotCombos.Clear();
+            foreach (var pair in _shotCombos)
+            {
+                if (now - pair.Value.LastKillTime > shotComboWindow)
+                    _expiredShotCombos.Add(pair.Key);
+            }
+            for (int i = 0; i < _expiredShotCombos.Count; i++)
+                _shotCombos.Remove(_expiredShotCombos[i]);
+
+            var key = (playerID, shotId);
+            _shotCombos.TryGetValue(key, out ShotCombo combo);
+            combo.Count++;
+            combo.LastKillTime = now;
+            _shotCombos[key] = combo;
+
+            return combo.Count;
+        }
+
+        private void AddScoreToPlayer(int playerID, int basePoints, Vector3 worldPosition, int shotId)
+        {
+            int combo = RegisterShotKill(playerID, shotId);
+            int points = basePoints * Mathf.Clamp(combo, 1, Mathf.Max(1, maxComboMultiplier));
+
+            OnAddScoreToPlayer?.Invoke(playerID, points, worldPosition, shotId, combo);
+
             if (!PhotonNetwork.IsMasterClient || playerID == -1) return;
 
             if (bDebugMode)
-                Debug.Log($"GameMode.MosquitoKilled: Player {playerID} killed a mosquito for {points} points");
+                Debug.Log($"GameMode.MosquitoKilled: Player {playerID} killed a mosquito for {points} points (combo {combo})");
 
             if (PhotonHandlers.IsOffline)
             {
@@ -1050,7 +1100,7 @@ namespace _Game.Scripts
             SetPlayerScore(player, playerScore);
         }
 
-        public void AddScoreToAllPlayers(int points)
+        public void AddScoreToAllPlayers(int points, Vector3 worldPosition)
         {
             if (!PhotonNetwork.IsMasterClient) return;
 
@@ -1059,7 +1109,7 @@ namespace _Game.Scripts
                 foreach (var localPlayer in _localPlayers)
                 {
                     localPlayer.Score += points;
-                    OnAddScoreToPlayer?.Invoke(localPlayer.PlayerId, points);
+                    OnAddScoreToPlayer?.Invoke(localPlayer.PlayerId, points, worldPosition, NoShotId, 1);
                 }
 
                 OnScoreChanged?.Invoke();
@@ -1070,7 +1120,7 @@ namespace _Game.Scripts
             {
                 var playerScore = GetPlayerScore(player) + points;
                 SetPlayerScore(player, playerScore);
-                OnAddScoreToPlayer?.Invoke(PlayerIds.Make(player.ActorNumber, GetPlayerType(player)), points);
+                OnAddScoreToPlayer?.Invoke(PlayerIds.Make(player.ActorNumber, GetPlayerType(player)), points, worldPosition, NoShotId, 1);
             }
         }
 

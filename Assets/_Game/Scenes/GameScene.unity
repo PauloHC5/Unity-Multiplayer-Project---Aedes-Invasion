@@ -1409,6 +1409,8 @@ MonoBehaviour:
   radiusCheckPlayerDengueSource: 10
   startingContinues: 3
   continueCountdownDuration: 10
+  shotComboWindow: 3
+  maxComboMultiplier: 10
   awaitingPlayersMusic: {fileID: 8300000, guid: 491ab77211805a1438f265f68ca63f5c, type: 3}
   battleMusic: {fileID: 8300000, guid: 0579c077ca4c04340b5efff56b169798, type: 3}
   gameOverMusic: {fileID: 8300000, guid: 8130ab164ff3bc84fa978ae5ac487290, type: 3}
@@ -5924,7 +5926,7 @@ RectTransform:
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
   m_AnchorMin: {x: 1, y: 1}
   m_AnchorMax: {x: 1, y: 1}
-  m_AnchoredPosition: {x: -213.69995, y: -98.42499}
+  m_AnchoredPosition: {x: -213.6997, y: -98.42505}
   m_SizeDelta: {x: 289.87, y: 179.2}
   m_Pivot: {x: 0.5, y: 0.5}
 --- !u!222 &1116274358

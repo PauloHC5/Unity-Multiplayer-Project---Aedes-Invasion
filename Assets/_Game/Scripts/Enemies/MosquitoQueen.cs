@@ -151,7 +151,8 @@ namespace _Game.Scripts.Enemies
         private string RoomStateKey => $"Queen_{_photonView.ViewID}";
 
         public Action MosquitoQueenDeathEvent;
-        public Action<int, int> OnMosquitoKilled;
+        /// <summary>(instigatorPlayerId, points, killPosition, shotId).</summary>
+        public Action<int, int, Vector3, int> OnMosquitoKilled;
 
         protected override void Awake()
         {
@@ -231,7 +232,7 @@ namespace _Game.Scripts.Enemies
 
             GameManager.Instance.AudioManager.PlaySfx(queenKilledSfx);
 
-            GameMode.Instance.AddScoreToAllPlayers(points);
+            GameMode.Instance.AddScoreToAllPlayers(points, transform.position);
         }
 
         /// <summary>Continue: removes the queen from the scene without counting it as defeated (no points, sound or body).</summary>
@@ -604,15 +605,15 @@ namespace _Game.Scripts.Enemies
             
         }
 
-        private void MosquitoKilled(Mosquito mosquito, int instigatorPlayerId)
+        private void MosquitoKilled(Mosquito mosquito, int instigatorPlayerId, int shotId)
         {
             int mosquitoIndex = Array.IndexOf(_mosquitos, mosquito);
 
-            _photonView.RPC(nameof(RpcMosquitoKilled), RpcTarget.AllBuffered, mosquitoIndex, instigatorPlayerId);
+            _photonView.RPC(nameof(RpcMosquitoKilled), RpcTarget.AllBuffered, mosquitoIndex, instigatorPlayerId, shotId);
         }
 
         [PunRPC]
-        private void RpcMosquitoKilled(int mosquitoIndex, int instigatorPlayerId)
+        private void RpcMosquitoKilled(int mosquitoIndex, int instigatorPlayerId, int shotId)
         {
             if (mosquitoIndex < 0 || mosquitoIndex >= _mosquitos.Length)
             {
@@ -623,10 +624,12 @@ namespace _Game.Scripts.Enemies
             Mosquito mosquitoKilled = _mosquitos[mosquitoIndex];
             if (mosquitoKilled == null) return;
 
+            Vector3 killPosition = mosquitoKilled.transform.position;
+
             mosquitoKilled.LissajousCurve.SwitchCurveSettings(null);
             mosquitoKilled.gameObject.SetActive(false);
 
-            OnMosquitoKilled?.Invoke(instigatorPlayerId, mosquitoKilled.points);
+            OnMosquitoKilled?.Invoke(instigatorPlayerId, mosquitoKilled.points, killPosition, shotId);
         }
 
         private IEnumerator RetreatRoutine()

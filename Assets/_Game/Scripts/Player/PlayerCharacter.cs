@@ -43,20 +43,15 @@ public class PlayerCharacter : MonoBehaviourPun
     public float medkitWarningPanelAmplitude = 5.0f;
     public float maxMedkitWarningPanelAlpha = 0.5f;
 
-    [Header("Score UI")] 
-    [SerializeField] private RectTransform playerCanvas;
+    [Header("Score UI")]
     [SerializeField] private TextMeshProUGUI playerNicknameText;
-    [SerializeField] private RectTransform plusScoreContainer;
-    [SerializeField] private int plusScoreTextPoolSize = 5;
-    public float plusScoreTextAnimationDuration = 1.0f;
-    public float plusScoreTextDespawnDelay = 3.0f;
-    public Vector3 plusScoreTextScaleMultiplier = new Vector3(0.5f, 0.5f, 0.5f);
-    public Vector3 plusScoreTextMaxScale = new Vector3(3f, 3f, 3f);
-    public float plusScoreTextSpacingMultiplier = 10f;
-    public float plusScoreTextMaxSpacing = 100f;
+
+    [Header("Score Popup (world space)")]
+    public ScorePopupSettings scorePopupSettings = new ScorePopupSettings();
 
     [Header("Prefabs")]
     public Projectile projectilePrefab;
+    [Tooltip("Only its font and material are used, by the world-space score popups.")]
     public TextMeshProUGUI plusScoreTextPrefab;
 
     [Header("Bot Settings")]
@@ -83,13 +78,18 @@ public class PlayerCharacter : MonoBehaviourPun
     private Shield_VFX _shieldVFX;
     // One slot (icon + duration bar) per pickup type, created only once and toggled on/off according to the active pickup.
     private readonly Dictionary<Pickup.PickupType, PickupStatusSlotUI> _pickupIcons = new Dictionary<Pickup.PickupType, PickupStatusSlotUI>();
-    private Stack<TextMeshProUGUI> _plusScoreTextPool;
-    // List (not Queue): can be indexed and removed from without LINQ, without generating garbage on every death.
-    private readonly List<TextMeshProUGUI> _usedPlusScoreTexts = new List<TextMeshProUGUI>();
-    private Dictionary<TextMeshProUGUI, Coroutine> _plusScoreTextAnimations = new Dictionary<TextMeshProUGUI, Coroutine>();
-    private VerticalLayoutGroup _plusScoreContainerLayoutGroup;
-    private float _originalPlusScoreContainerSpacing;
-    private float _pitchMultiplier = 0.5f;
+    // Last popup spawned by each shot (shotId -> popup), so close kills by the same shot update it instead of
+    // stacking popups. Pooled popups: an entry is only valid while Popup.IsShowing(SpawnId).
+    private struct ShotPopup
+    {
+        public ScorePopup Popup;
+        public int SpawnId;
+    }
+    private readonly Dictionary<int, ShotPopup> _shotPopups = new Dictionary<int, ShotPopup>();
+    private readonly List<int> _expiredShotIds = new List<int>();
+    private const int DebugShotId = int.MaxValue;
+    private int _debugCombo;
+    private float _debugLastComboTime;
 
     public Action<PlayerCharacter> OnPlayerDeath;
     public Action<Pickup.PickupType, float> OnPickupCollected;
@@ -146,8 +146,6 @@ public class PlayerCharacter : MonoBehaviourPun
         _rigidbody2D = GetComponent<Rigidbody2D>();
         _trailRenderer = GetComponentInChildren<TrailRenderer>();
         _shieldVFX = GetComponentInChildren<Shield_VFX>();
-        _plusScoreContainerLayoutGroup = plusScoreContainer.GetComponent<VerticalLayoutGroup>();
-        _originalPlusScoreContainerSpacing = _plusScoreContainerLayoutGroup.spacing;
 
         _projectilesLayer = LayerMask.NameToLayer("EnemiesProjectiles");
         _enemiesLayer = LayerMask.NameToLayer("Enemies");
@@ -162,8 +160,6 @@ public class PlayerCharacter : MonoBehaviourPun
         {
             _rigidbody2D.bodyType = RigidbodyType2D.Kinematic;
         }
-        
-        _plusScoreTextPool = new Stack<TextMeshProUGUI>(plusScoreTextPoolSize);
     }
 
     private void Start()
@@ -175,147 +171,73 @@ public class PlayerCharacter : MonoBehaviourPun
             RpcStartInvincible();
             RpcSetNickname("LocalPlayer");
         }
-        
-        InitializePlusScoreTextPool();
+
         InitializePickupIcons();
 
         playerSprites[3].enabled = photonView.IsMine;
     }
     
-    private void InitializePlusScoreTextPool()
+    /// <summary>
+    /// Shows a score popup where the points were earned. combo (counted and scored by GameMode) is how many kills
+    /// the shot has made: the popup reads "Nx+points", grows and raises the sfx pitch. Each kill gets its own popup,
+    /// except when it lands within mergeRadius of the shot's popup still on screen: then that popup is updated.
+    /// </summary>
+    private void ShowScorePopup(int points, Vector3 worldPosition, int shotId, int combo)
     {
-        for (int i = 0; i < plusScoreTextPoolSize; i++)
-        {
-            CreatePlusScoreText();
-        }
-    }
-    
-    private void CreatePlusScoreText()
-    {
-        TextMeshProUGUI plusScoreText = Instantiate(plusScoreTextPrefab, playerCanvas);
-        plusScoreText.color = GameMode.GetPlayerColor(PlayerType);
-        plusScoreText.text = string.Empty;
-        plusScoreText.gameObject.SetActive(false);
-        _plusScoreTextPool.Push(plusScoreText);
-    }
-    
-    private void AddScoreText(int points)
-    {
-        if (_plusScoreTextPool.Count == 0)
-        {
-            // If the pool is empty, need to create a new TextMeshProUGUI instance
-            CreatePlusScoreText();
-        }
+        worldPosition.z = 0f;
+        combo = Mathf.Max(1, combo);
 
-        if (_usedPlusScoreTexts.Count != 0)
-        {
-            GameManager.Instance.AudioManager.PlaySfx(plusScoreSfx, _pitchMultiplier);
-            _pitchMultiplier = Mathf.Min(_pitchMultiplier + 0.1f, 2f);
-        }
+        string text = combo > 1 ? $"{combo}x<size=60%>+{points}</size>" : $"+{points}";
+        float scale = scorePopupSettings.GetComboScale(combo);
+        Color color = GameMode.GetPlayerColor(PlayerType);
 
-        for (int i = 0; i < _usedPlusScoreTexts.Count; i++)
-        {
-            TextMeshProUGUI scoreText = _usedPlusScoreTexts[i];
+        if (combo > 1)
+            GameManager.Instance.AudioManager.PlaySfx(plusScoreSfx, Mathf.Min(0.5f + 0.1f * (combo - 2), 2f));
 
-            if (TryGetPlusScoreTextMultiplier(scoreText.text, points, out int multiplier))
+        PruneFinishedShotPopups();
+
+        if (combo > 1 && _shotPopups.TryGetValue(shotId, out ShotPopup shotPopup))
+        {
+            float mergeRadius = scorePopupSettings.mergeRadius;
+
+            if ((shotPopup.Popup.Position - worldPosition).sqrMagnitude <= mergeRadius * mergeRadius)
             {
-                Vector3 scaleMultiplier = new Vector3(multiplier, multiplier, multiplier);
-                
-                scoreText.text = $"{multiplier + 1}x+{points}";
-                RestartPlusScoreAnimation(scoreText, scaleMultiplier);
-                
+                // Same spot: update the shot's popup and only add this kill's extra particles.
+                Vector3 mergedPosition = (shotPopup.Popup.Position + worldPosition) * 0.5f;
+                shotPopup.Popup.Refresh(text, mergedPosition, scale);
+                ScorePopupSpawner.EmitBurst(scorePopupSettings, worldPosition, color, scorePopupSettings.burstCountPerCombo);
                 return;
             }
         }
-        
-        TextMeshProUGUI plusScoreTextToUse = _plusScoreTextPool.Pop();
-        plusScoreTextToUse.text = $"+{points}";
-        plusScoreTextToUse.gameObject.SetActive(true);
-        plusScoreTextToUse.rectTransform.SetParent(plusScoreContainer);
-        _usedPlusScoreTexts.Add(plusScoreTextToUse);
-        _pitchMultiplier = 0.5f;
-        
 
-        RestartPlusScoreAnimation(plusScoreTextToUse);
+        int burstCount = scorePopupSettings.burstBaseCount + scorePopupSettings.burstCountPerCombo * (combo - 1);
+        ScorePopup popup = SpawnScorePopup(text, worldPosition, color, scale, burstCount);
+
+        if (shotId >= 0)
+            _shotPopups[shotId] = new ShotPopup { Popup = popup, SpawnId = popup.SpawnId };
     }
 
-    private void RestartPlusScoreAnimation(TextMeshProUGUI plusScoreText, Vector3 scaleMultiplier = default)
+    private ScorePopup SpawnScorePopup(string text, Vector3 worldPosition, Color color, float scale, int burstCount)
     {
-        if (_plusScoreTextAnimations.TryGetValue(plusScoreText, out Coroutine animationCoroutine))
-        {
-            StopCoroutine(animationCoroutine);
-        }
-
-        Coroutine newAnimationCoroutine = StartCoroutine(
-            AnimatePlusScore(plusScoreText,
-                scaleMultiplier == default ? plusScoreTextScaleMultiplier : scaleMultiplier, false)
-        );
-        _plusScoreTextAnimations[plusScoreText] = newAnimationCoroutine;
+        return ScorePopupSpawner.Spawn(text, worldPosition, color, scale, scorePopupSettings,
+            plusScoreTextPrefab != null ? plusScoreTextPrefab.font : null,
+            plusScoreTextPrefab != null ? plusScoreTextPrefab.fontSharedMaterial : null,
+            burstCount);
     }
 
-    private bool TryGetPlusScoreTextMultiplier(string text, int points, out int multiplier)
+    /// <summary>Forgets shots whose popup is gone (faded out and back in the pool).</summary>
+    private void PruneFinishedShotPopups()
     {
-        string scoreText = $"+{points}";
+        _expiredShotIds.Clear();
 
-        if (text.Equals(scoreText))
+        foreach (var pair in _shotPopups)
         {
-            multiplier = 1;
-            return true;
+            if (pair.Value.Popup == null || !pair.Value.Popup.IsShowing(pair.Value.SpawnId))
+                _expiredShotIds.Add(pair.Key);
         }
 
-        int multiplierSeparatorIndex = text.IndexOf('x');
-        if (multiplierSeparatorIndex > 0 &&
-            text.Substring(multiplierSeparatorIndex + 1).Equals(scoreText) &&
-            int.TryParse(text.Substring(0, multiplierSeparatorIndex), out multiplier))
-        {
-            return true;
-        }
-
-        multiplier = 0;
-        return false;
-    }
-    
-    private IEnumerator AnimatePlusScore(TextMeshProUGUI plusScoreText, Vector3 scaleMultiplier, bool bDestroyAfterAnimation = false, float customSpacing = -1f)
-    {
-        Vector3 originalScale = plusScoreTextPrefab.transform.localScale;
-        Vector3 targetScale = Vector3.Min(originalScale + scaleMultiplier, plusScoreTextMaxScale);
-        float currentSpacing = _plusScoreContainerLayoutGroup.spacing;
-        float targetSpacing = customSpacing > 0 ? customSpacing : currentSpacing + (scaleMultiplier.y * plusScoreTextSpacingMultiplier);
-        
-        float duration = plusScoreTextAnimationDuration;
-        float elapsedTime = 0.0f;
-        plusScoreText.rectTransform.localScale = Vector3.zero;
-        
-        while (elapsedTime < duration)
-        {
-            float t = elapsedTime / duration;
-            plusScoreText.rectTransform.localScale = Vector3.Lerp(Vector3.zero, targetScale, Mathf.SmoothStep(0f, 1f, t));
-            _plusScoreContainerLayoutGroup.spacing = Mathf.Clamp(Mathf.Lerp(currentSpacing, targetSpacing, Mathf.SmoothStep(0f, 1f, t)), 0f, plusScoreTextMaxSpacing);
-            elapsedTime += Time.deltaTime;
-            yield return null;
-        }
-        
-        yield return new WaitForSeconds(plusScoreText.text == "+300" ? 3f : plusScoreTextDespawnDelay);
-        
-        _plusScoreContainerLayoutGroup.spacing = _originalPlusScoreContainerSpacing;
-
-        if(bDestroyAfterAnimation)
-        {
-            Destroy(plusScoreText.gameObject);
-            yield break;
-        }
-        
-        ReturnScoreTextToPoolAndRemoveFromQueue(plusScoreText);
-    }
-
-    private void ReturnScoreTextToPoolAndRemoveFromQueue(TextMeshProUGUI plusScoreText)
-    {
-        plusScoreText.text = string.Empty;
-        plusScoreText.gameObject.SetActive(false);
-        plusScoreText.gameObject.transform.SetParent(playerCanvas);
-        _usedPlusScoreTexts.Remove(plusScoreText);
-        _plusScoreTextAnimations.Remove(plusScoreText);
-        _plusScoreTextPool.Push(plusScoreText);
+        for (int i = 0; i < _expiredShotIds.Count; i++)
+            _shotPopups.Remove(_expiredShotIds[i]);
     }
 
     private IEnumerator WaitForRoomBeReady()
@@ -384,7 +306,11 @@ public class PlayerCharacter : MonoBehaviourPun
             // Choose 10 or 40
             int pointsToAdd = UnityEngine.Random.value < 0.5f ? 10 : 40;
             
-            AddScoreText(pointsToAdd);
+            // Visual only (no score): same fake shot every press, spam it within 3s to test the combo popups.
+            _debugCombo = Time.time - _debugLastComboTime > 3f ? 1 : _debugCombo + 1;
+            _debugLastComboTime = Time.time;
+            ShowScorePopup(pointsToAdd * _debugCombo, transform.position + scorePopupSettings.playerPopupOffset,
+                DebugShotId, _debugCombo);
         }
 #endif
 
@@ -802,10 +728,8 @@ public class PlayerCharacter : MonoBehaviourPun
                 if(GameMode.Instance == null) return;
                 GameMode.Instance.AddExtraLife(PlayerType);
                 
-                TextMeshProUGUI oneUPText = Instantiate(plusScoreTextPrefab, plusScoreContainer);
-                oneUPText.text = "+1UP";
-                oneUPText.color = Color.red;
-                StartCoroutine(AnimatePlusScore(oneUPText, new Vector3(1.5f, 1.5f, 1.5f), true, 200f));
+                SpawnScorePopup("+1UP", transform.position + scorePopupSettings.playerPopupOffset, Color.red,
+                    scorePopupSettings.oneUpScale, 0);
                 
                 break;
             case Pickup.PickupType.FasterFire:
@@ -974,11 +898,11 @@ public class PlayerCharacter : MonoBehaviourPun
         photonView.RPC(nameof(RpcDeath), RpcTarget.All);
     }
 
-    private void OnAddScoreToPlayer(int playerID, int points)
+    private void OnAddScoreToPlayer(int playerID, int points, Vector3 worldPosition, int shotId, int combo)
     {
         if(!photonView.IsMine || playerID != PlayerId) return;
 
-        AddScoreText(points);
+        ShowScorePopup(points, worldPosition, shotId, combo);
     }
 
     private void OnEnable()

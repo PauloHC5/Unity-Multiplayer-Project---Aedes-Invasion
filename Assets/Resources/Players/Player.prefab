@@ -111,8 +111,8 @@ RectTransform:
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
   m_AnchorMin: {x: 0, y: 0}
   m_AnchorMax: {x: 1, y: 1}
-  m_AnchoredPosition: {x: 0, y: -517}
-  m_SizeDelta: {x: 2101.8152, y: -715.0935}
+  m_AnchoredPosition: {x: 0, y: -568.1}
+  m_SizeDelta: {x: -909, y: -964.9935}
   m_Pivot: {x: 0.5, y: 0.5}
 --- !u!222 &3078884417575300567
 CanvasRenderer:
@@ -1197,16 +1197,57 @@ MonoBehaviour:
   medkitWarningPanelSinMultiplier: 5
   medkitWarningPanelAmplitude: 3
   maxMedkitWarningPanelAlpha: -1.21
-  playerCanvas: {fileID: 8002074995823689418}
   playerNicknameText: {fileID: 8158743021063156602}
-  plusScoreContainer: {fileID: 7594038542810443563}
-  plusScoreTextPoolSize: 8
-  plusScoreTextAnimationDuration: 0.25
-  plusScoreTextDespawnDelay: 1
-  plusScoreTextScaleMultiplier: {x: 0.05, y: 0.05, z: 0.05}
-  plusScoreTextMaxScale: {x: 1.5, y: 1.5, z: 1.5}
-  plusScoreTextSpacingMultiplier: 20
-  plusScoreTextMaxSpacing: 200
+  scorePopupSettings:
+    fontSize: 10
+    sortingLayerName: World_UI
+    sortingOrder: 10
+    baseScale: 1
+    scalePerCombo: 0.35
+    maxScale: 3
+    oneUpScale: 1.8
+    playerPopupOffset: {x: 0, y: 3, z: 0}
+    popDuration: 0.35
+    popCurve:
+      serializedVersion: 2
+      m_Curve:
+      - serializedVersion: 3
+        time: 0
+        value: 0
+        inSlope: 0
+        outSlope: 4
+        tangentMode: 0
+        weightedMode: 0
+        inWeight: 0
+        outWeight: 0
+      - serializedVersion: 3
+        time: 0.6
+        value: 1.25
+        inSlope: 0
+        outSlope: 0
+        tangentMode: 0
+        weightedMode: 0
+        inWeight: 0
+        outWeight: 0
+      - serializedVersion: 3
+        time: 1
+        value: 1
+        inSlope: 0
+        outSlope: 0
+        tangentMode: 0
+        weightedMode: 0
+        inWeight: 0
+        outWeight: 0
+      m_PreInfinity: 2
+      m_PostInfinity: 2
+      m_RotationOrder: 4
+    holdDuration: 0.6
+    fadeDuration: 0.4
+    riseDistance: 1.5
+    comboWindow: 3
+    burstPrefab: {fileID: 6643633165189132478, guid: 927c3fcfc0254482920d36fba4a4e427, type: 3}
+    burstBaseCount: 6
+    burstCountPerCombo: 4
   projectilePrefab: {fileID: -8598748547545543793, guid: 1a2dc1bf48ef33445bd320b213005467, type: 3}
   plusScoreTextPrefab: {fileID: 6553921991468975298, guid: d080d7e9b4ed50049a51f10b09f08fb2, type: 3}
   bBotMode: 0

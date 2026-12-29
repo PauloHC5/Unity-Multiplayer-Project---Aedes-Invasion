@@ -21,7 +21,8 @@ public class Mosquito : MosquitoBase
     public MosquitosHorde.HordePositionKey hordePositionKey;
     
     public event Action OnMosquitoHitBoundaries;
-    public event Action<Mosquito, int> OnMosquitoKilled;
+    /// <summary>(mosquito, instigatorPlayerId, shotId). shotId is -1 when it wasn't killed by a shot (e.g. barrier).</summary>
+    public event Action<Mosquito, int, int> OnMosquitoKilled;
     
     protected override void Awake()
     {
@@ -37,7 +38,7 @@ public class Mosquito : MosquitoBase
         {
             var laser = other.GetComponent<Projectile>();
             
-            OnMosquitoKilled?.Invoke(this, laser.InstigatorId);
+            OnMosquitoKilled?.Invoke(this, laser.InstigatorId, laser.ShotId);
         }
         
         if(other.gameObject.layer == _boundariesLayer)
@@ -47,7 +48,7 @@ public class Mosquito : MosquitoBase
         
         if(other.gameObject.layer == BarrierLayer)
         {
-            OnMosquitoKilled?.Invoke(this, -1);
+            OnMosquitoKilled?.Invoke(this, -1, -1);
             BarriersManager.Instance.DamageBarrier(other.gameObject);
         }
     }

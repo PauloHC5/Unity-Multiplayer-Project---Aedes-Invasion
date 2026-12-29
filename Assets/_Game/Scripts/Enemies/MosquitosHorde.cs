@@ -127,7 +127,8 @@ public class MosquitosHorde : MonoBehaviourPunCallbacks
     }
 
 
-    public Action<int, int> OnMosquitoKilled;
+    /// <summary>(instigatorPlayerId, points, killPosition, shotId).</summary>
+    public Action<int, int, Vector3, int> OnMosquitoKilled;
     public event Action AllMosquitosDestroyedEvent;
 
     private void Awake()
@@ -429,7 +430,7 @@ public class MosquitosHorde : MonoBehaviourPunCallbacks
             var randomMosquitoIndex = UnityEngine.Random.Range(0, mosquitosAlive.Length);
             var randomMosquito = mosquitosAlive[randomMosquitoIndex];
 
-            MosquitoKilled(randomMosquito, -1);
+            MosquitoKilled(randomMosquito, -1, -1);
         }
 
         if (Keyboard.current.lKey.wasPressedThisFrame)
@@ -517,16 +518,16 @@ public class MosquitosHorde : MonoBehaviourPunCallbacks
             Debug.Log("Spawning missile with speed: " + missile.Speed);
     }
 
-    private void MosquitoKilled(Mosquito mosquito, int instigatorPlayerId)
+    private void MosquitoKilled(Mosquito mosquito, int instigatorPlayerId, int shotId)
     {
         HordePositionKey hordePositionKey = mosquito.hordePositionKey;
 
         photonView.RPC(nameof(RpcReplicateKill), RpcTarget.AllBuffered, hordePositionKey.row, hordePositionKey.col,
-            instigatorPlayerId);
+            instigatorPlayerId, shotId);
     }
 
     [PunRPC]
-    private void RpcReplicateKill(int mosquitoRow, int mosquitoCol, int instigatorPlayerId)
+    private void RpcReplicateKill(int mosquitoRow, int mosquitoCol, int instigatorPlayerId, int shotId)
     {
         HordePositionKey hordePositionKey = new HordePositionKey(mosquitoRow, mosquitoCol);
 
@@ -540,9 +541,9 @@ public class MosquitosHorde : MonoBehaviourPunCallbacks
         if(instigatorPlayerId != -1)
             MosquitosDeadBodiesManager.Instance.SpawnDeadMosquito(mosquitoKilled.transform.position, mosquitoKilled.transform.rotation, mosquitoKilled.Type);
 
-        OnMosquitoKilled?.Invoke(instigatorPlayerId, mosquitoKilled.points);
+        OnMosquitoKilled?.Invoke(instigatorPlayerId, mosquitoKilled.points, mosquitoKilled.transform.position, shotId);
 
-        mosquitoKilled.gameObject.SetActive(false);            
+        mosquitoKilled.gameObject.SetActive(false);
 
         mosquitoKilled.OnMosquitoKilled -= MosquitoKilled;
         mosquitoKilled.OnMosquitoHitBoundaries -= MosquitoHitBoundaries;
